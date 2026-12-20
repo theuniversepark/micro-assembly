@@ -80,7 +80,7 @@ console.log('== 출하 전 샘플 재검 (검사·포장셀): 자동 샘플 · �
   for (const r of T.recent) { if (r.status === 'ng' || r.status === 'scrap') R.scrap++; else if (r.hold) R.hold++; else if (r.status === 'ok' || r.status === 'escaped') R.handed++; else if (r.inspection?.result === 'OK') R.pass++; else R.wip++; }
   R.err = R.input - (R.wip + R.pass + R.hold + R.handed + R.scrap);
   check('수량 정산 오차 0 (공정중 + 합격대기 + 보류 + 인계 + 폐기 = 투입) · 계보 통계와 일치', R.err === 0 && T.stats.released === R.input && T.stats.ok + T.stats.escaped + T.stats.ng >= R.handed, JSON.stringify(R));
-  for (let i = 0; i < TIGHT_N; i++) { const r = { id: `QS-T${i + 3}`, zone: 'main', product: 'doortrim', t0: s.time }; run(s, ag, 300); if (H.sample(r)) H.result(r, 'ok'); }
+  for (let i = 0; i < TIGHT_N; i++) { const r = { id: `QS-T${i + 3}`, zone: 'main', product: 'doortrim', t0: s.time }; run(s, ag, 300); for (let k = 0; k < 60 && !H.shippableUnits('doortrim').length; k++) run(s, ag, 10);   /* 방금 출하로 적재장이 비었으면 다음 도어트림이 쌓일 때까지 */ if (H.sample(r)) H.result(r, 'ok'); }
   check(`강화 샘플링 OK ${TIGHT_N}회(자동 샘플 포함) → 정상 주기 복귀`, H.tight.main === 0 && H.sampleEvery('main') === SAMPLE_N, `tight ${H.tight.main}`);
 }
 

@@ -460,8 +460,8 @@ export class Simulation {
     }));
     this.processing = this.stations.filter((s) => s.def.cycle);
     this.zone = isZone(this.line);
-    // 레거시 공장은 셀 사이를 고정 컨베이어로 잇고, 자동화·자율 공장은 AMR이 대상물을 싣고 다닌다
-    this.useAMR = this.zone && modeKey !== 'traditional';
+    // 레거시·자동화 공장은 셀 사이를 고정 컨베이어로 잇고(레거시는 작업자 · 자동화는 셀 로봇이 작업), 피지컬AI 자율공장만 AMR이 대상물을 싣고 다닌다
+    this.useAMR = this.zone && modeKey === 'dark';
     // 입구 → 셀 중앙 진입 시간 (표시·텔레메트리용): AMR은 라인 주행 속도 그대로, 컨베이어는 0.5초
     this.entryTime = this.useAMR ? AMR_CELL.wait / ZONE_AMR.lineSpeed : 0.5;
     this.standby = []; this.idleLinks = [];

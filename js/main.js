@@ -318,7 +318,7 @@ function start(key) {
   ui.reset(sim, agent);
   ui.hideDetail();
   sim.log('info', `${MODES[key].label} 시뮬레이션 시작`, {
-    obs: key === 'traditional' ? '작업자 중심 수동 운영, 고정 컨베이어·지게차, 사후보전 체계' : key === 'smart' ? `양쪽 협동로봇 셀·AMR 운반, IoT·MES 연결, 현장 인원 ${sim.peopleOnSite()}명 (출하 지게차 운전 포함)` : '무인 운영 — 휴머노이드 4대(정비 2·부품 보충 2), 사족보행 순찰 2대, AMR·AGV, 고효율 LED 조명',
+    obs: key === 'traditional' ? '작업자 중심 수동 운영, 고정 컨베이어·지게차, 사후보전 체계' : key === 'smart' ? `양쪽 협동로봇 셀·고정 컨베이어, IoT·MES 연결, 현장 인원 ${sim.peopleOnSite()}명 (출하 지게차 운전 포함)` : '무인 운영 — 휴머노이드 4대(정비 2·부품 보충 2), 사족보행 순찰 2대, AMR·AGV, 고효율 LED 조명',
   });
   renderZoneCard();
   toriRun?.();   // 안내 중이면 옛 공장의 이벤트 · 제안 · 망 상태를 버리고 멈추거나 새 공장에서 다시 구성 (js/tori.js simChanged)
@@ -376,7 +376,7 @@ function updateZoneCard() {
   const g = sim.stats.goodBy;
   const amr = document.getElementById('zcAmr');
   if (amr) amr.innerHTML = `양품 도어트림 <b>${g.doortrim ?? 0}</b> · e-axle <b>${g.eaxle ?? 0}</b> · 구분 적재 <b>${sim.fgBy.doortrim}</b> / <b>${sim.fgBy.eaxle}</b>`
-    + (sim.carriers.length ? `<br>🛻 AMR ${sim.carriers.length}대 · 적재 운반 <b>${n('line')}</b> · 빈차 복귀 <b>${n('return')}</b> · 대기 <b>${n('park') + n('toSrc') + n('docking') + n('atSrc')}</b>` : '<br>셀 간 물류: 고정 컨베이어 (레거시)')
+    + (sim.carriers.length ? `<br>🛻 AMR ${sim.carriers.length}대 · 적재 운반 <b>${n('line')}</b> · 빈차 복귀 <b>${n('return')}</b> · 대기 <b>${n('park') + n('toSrc') + n('docking') + n('atSrc')}</b>` : '<br>셀 간 물류: 고정 컨베이어')
     + `<br>🚚 입고 · 창고 원자재 <b>${sim.whRaw}</b>${sim.partsTracked ? ` · 부품 <b>${sim.whParts}</b>` : ''} · 입고 트럭 <b>${sim.inbound.stats.trucks}</b>대${sim.inbound.docked ? ' · 하차 중' : sim.inbound.trucks.length ? ' · 입차 중' : sim.inbound.orders.length ? ' · 발주됨' : ''}`;
 }
 zoneCard.addEventListener('click', (e) => {
@@ -1903,7 +1903,7 @@ let fleetTimer = null, fleetPred = null, fleetBusy = false, fleetCnt = null, fle
 const ms = (v) => (v == null ? '-' : `${v.toFixed(2)} m/s`);
 function renderFleet() {
   const F = sim.fleet, has = { amr: F.hasAMR, agv: F.hasAGV };
-  if (!has.amr && !has.agv) { setHTML(fleetBody, `<p class="vla-note">레거시 단계에는 운반 AMR·AGV가 없습니다 (고정 컨베이어 · 유인 지게차). 자동화·피지컬AI 단계에서 관제할 수 있습니다.</p>`); return; }
+  if (!has.amr && !has.agv) { setHTML(fleetBody, `<p class="vla-note">레거시 단계에는 운반 AMR·AGV가 없습니다 (고정 컨베이어 · 유인 지게차). 자동화 단계는 AGV, 피지컬AI 단계는 AMR·AGV를 관제할 수 있습니다.</p>`); return; }
   const fl = ['amr', 'agv'].filter((f) => has[f]);
   const ctrl = (f) => { const C = F[f], v = F.speeds(f), b = F.base(f), S = F.summary(f);
     return `<div class="fc-card"><h4>${f === 'amr' ? '📦' : '🚛'} ${FLEET_NAMES[f]} <small>${S.n}대 · 주행 ${S.moving}대 · 대기·정지 ${S.blocked}대 · 평균 배터리 ${Math.round(S.battery)}%</small></h4>

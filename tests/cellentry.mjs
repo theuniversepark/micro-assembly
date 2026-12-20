@@ -1,12 +1,12 @@
 // AMR 셀 진입 — 셀에 작업 중인 AMR이 있으면 다음 AMR은 셀 밖(셀 바닥 판 바깥 대기 지점)에서 기다렸다가 셀이 비면 들어가는지,
-// 포장셀 합류 두 줄이 입구 게이트 기둥(x −2.05, z ±1.0) 사이 가운데로 지나가는지. 자동화·피지컬AI 30분 × 시드 2. 실행: npm test
+// 포장셀 합류 두 줄이 입구 게이트 기둥(x −2.05, z ±1.0) 사이 가운데로 지나가는지. 피지컬AI 30분 × 시드 2 (자동화 단계는 고정 컨베이어라 AMR이 없다 — 1.1.2). 실행: npm test
 import { zoneLine, toWorld, AMR_CELL } from '../js/line.js';
 import { Simulation } from '../js/sim.js';
 let pass = 0, fail = 0;
 const check = (name, ok, info = '') => { ok ? pass++ : fail++; console.log(`  ${ok ? 'PASS' : 'FAIL'}  ${name}${info ? '  — ' + info : ''}`); };
 console.log('== AMR 셀 진입 (셀 밖 대기 · 포장셀 게이트)');
 const HALF_L = 0.74, HALF_W = 0.475, PLATE = 2.3, GATE = { x: -2.05, post: 1.0 - 0.07 };   // AMR 반길이·반폭 · 셀 바닥 판 반길이 · 게이트 기둥 안쪽 면
-for (const mode of ['smart', 'dark']) {
+for (const mode of ['dark']) {
   let intrude = 0, intrudeEx = '', two = 0, gateHit = 0, gateEx = '', waited = 0, entered = 0;
   for (const seed of [2, 5]) {
     const s = new Simulation(mode, seed, { line: zoneLine(), quiet: true });

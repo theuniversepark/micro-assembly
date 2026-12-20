@@ -1608,7 +1608,7 @@ function buildPack(g, st, sim) {
     // 공동 검사·포장셀: 입구에 포장 게이트(제품 판별 → 트레이 박스/폴딩 크레이트), 셀 양옆 밖에 포장대(도어트림 +z · e-axle −z) — 그 제품 쪽 로봇이 포장 (js/pack.js)
     // 포장대마다: 접힌 상자 매거진(서쪽) · 라벨 프린터(셀 쪽 가장자리) · 뚜껑 (자동화 = 셀 안 모서리 선반 · 피지컬AI = 포장대 동쪽 랙) · 출구 쪽 문형에는 QR 판독 카메라
     // 게이트 x −2.05 (e-axle 고가반 6축이 매거진으로 뻗을 때 팔꿈치가 기둥을 지난다)
-    const gate = buildGate(g, -2.05, 0x58c4ff, sim.mode?.key === 'traditional' ? 1.45 : 1.0), G = PACK_GEO, T = G.table, dark = sim.mode?.key === 'dark', pack = {};   // 레거시: 게이트 기둥이 합류 벨트(±0.75 · 폭 1m) 위 대상물에 닿지 않게 벨트 밖으로
+    const gate = buildGate(g, -2.05, 0x58c4ff, sim.mode?.key === 'traditional' || (sim.zone && !sim.useAMR) ? 1.45 : 1.0), G = PACK_GEO, T = G.table, dark = sim.mode?.key === 'dark', pack = {};   // 레거시 · 자동화(고정 컨베이어): 게이트 기둥이 합류 벨트(±0.75 · 폭 1m) 위 대상물에 닿지 않게 벨트 밖으로
     for (const [k, s] of [['doortrim', 1], ['eaxle', -1]]) {
       const LY = G.lay[dark && k === 'doortrim' ? 'ammr' : 'arm'];   // e-axle 쪽은 단계와 상관없이 고가반 6축 자리 배치
       const B = PACK_BOX[k], mat = k === 'doortrim' ? MAT.carton : MAT.crate;
@@ -2525,7 +2525,7 @@ export class FactoryView {
     if (this.zoneDeco) { this.root.remove(this.zoneDeco); this.zoneDeco = null; }
     this.dyn.clear();
     this.itemMeshes.clear(); this.itemPool = []; this.flyers = []; this.packets = [];
-    this.stationViews = []; this.conveyorTex = []; this.convGroups = [];
+    this.stationViews = []; this.conveyorTex = []; this.cellBelts = []; this.convGroups = [];
     while (this.iot.children.length) this.iot.remove(this.iot.children[0]);
 
     for (const st of [...sim.stations, ...sim.standby]) {
@@ -2535,7 +2535,8 @@ export class FactoryView {
       st.vla = mode === 'dark';   // 피지컬AI: 카메라 기반 VLA로 선반에서 부품을 집어 조립·체결
       if (sim.useAMR) cellBase(g, st.type === 'source' || st.type === 'sink' ? 3.6 : 4.6);
       // 수작업 공동 포장셀은 작업자가 벨트와 포장대 사이(z ±1.55 — js/sim.js setupWorkers)에 서므로 받침을 벨트 양옆 0.6m까지만 깐다
-      else this.conveyorTex.push(stationBase(g, st.type === 'source' || st.type === 'sink' ? 3.6 : 4.2, sim.zone && st.id === 'PACK' ? 2.4 : 3.6).map);
+      // 자동화(컨베이어 + 셀 로봇): 바닥 받침을 벨트 폭만큼만 — 로봇 받침대·베이스가 받침판에 묻히지 않게
+      else this.cellBelts.push({ st, tex: stationBase(g, st.type === 'source' || st.type === 'sink' ? 3.6 : 4.2, mode !== 'traditional' ? 1.5 : sim.zone && st.id === 'PACK' ? 2.4 : 3.6).map });
       const parts = BUILDERS[st.type](g, st, sim);
       const { group: robotGroup, robots, racks } = placeRobots(g, st, sim);
       parts.robots = robots; parts.racks = racks; parts.fenceDoor = robotGroup.getObjectByName('InterlockDoor') ?? null;
@@ -2932,6 +2933,12 @@ export class FactoryView {
     for (const [id, g] of this.itemMeshes) if (!seen.has(id)) { g.visible = false; this.itemPool.push(g); this.itemMeshes.delete(id); this.kitTaken?.delete(id); }
   }
 
+  // 셀 안쪽 벨트를 세울 때인가: 공정 셀은 대상물이 셀 중앙까지 다 들어온 뒤부터 나갈 때까지 · 적재장은 대상물이 가운데 정지 구간에 서서 집히기를 기다리는 동안
+  cellBeltStopped(st) {
+    if (st.type === 'sink') return st.ins.some((c) => (c.items[0]?.item.enterT ?? 0) >= SINK_PICK.enter);
+    return !!st.item && this.sim.entryK(st) >= 1;
+  }
+
   // ── 이벤트 연출 ─────────────────────────────
   handleEvents() {
     const ev = this.sim.events; this.sim.events = [];
@@ -2960,6 +2967,8 @@ export class FactoryView {
     // 컨베이어 벨트 스크롤
     const beltMove = simRunning ? (1.1 * rdt * simSpeed) / 0.5 : 0;
     for (const tex of this.conveyorTex) tex.offset.x = (tex.offset.x - beltMove) % 1;
+    // 셀 안쪽 벨트: 대상물이 셀 중앙에 도착해 서 있는 동안(작업 중 · 작업을 마치고 나가기를 기다리는 중)은 그 셀 벨트만 멈춘다 — 다른 셀과 셀 밖 구간은 계속 흐른다
+    for (const b of this.cellBelts ?? []) if (!this.cellBeltStopped(b.st)) b.tex.offset.x = (b.tex.offset.x - beltMove) % 1;
 
     const dts = simRunning ? rdt * simSpeed : 0;
     for (const sv of this.stationViews) this.animateStation(sv, t, rdt, dts);
@@ -3498,7 +3507,7 @@ export class FactoryView {
     })();
     // 서열 키팅 (조립셀): 첫 점의 부품은 AMR 키트 포켓에서 — 로봇 자리 쪽 칸(뒤/앞 × 로봇 쪽)의 키트 부품을 위에서 곧게 집는다 (js/sps.js)
     const kit = (() => {
-      const S = st.item; if ((st.id !== 'DT_ASSY' && st.id !== 'EA_ASSY') || !inCell || !S.kit || !S.kitLoaded || S.kitUsed) return null;
+      const S = st.item; if ((st.id !== 'DT_ASSY' && st.id !== 'EA_ASSY') || !inCell || !S.carrier || !S.kit || !S.kitLoaded || S.kitUsed) return null;   // 키트 포켓은 AMR에 달려 있다 — 고정 컨베이어(자동화)에서는 자기 쪽 피더에서 집는다
       if (r.fKit?.item === it) return r.fKit;
       const g = this.itemMeshes.get(it), K = g?.userData.kit?.[S.product]; if (!K) return null;
       g.updateWorldMatrix(true, true);

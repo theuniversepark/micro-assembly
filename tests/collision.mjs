@@ -52,8 +52,8 @@ console.log('== R02 라인 운행 AMR 감지');
   const R = moverRadius(a) + moverRadius(c), min = drive([a], a, c, 40);
   check(`라인 AMR 앞에서 멈추고 돌아감: 중심거리 ${R}m(반지름 합) 이상`, min >= R - 1e-6 && a.idle, `최소 ${min.toFixed(2)}m · ${a.idle ? '도착' : '미도착'}`);
 }
-{ // ② 라인 AMR도 길 위에 선 이동체 앞에서 선다 — 비키면 이어서 간다 (실제 운전 중인 라인)
-  const s = new Simulation('smart', 5, { quiet: true, line: zoneLine() });
+{ // ② 라인 AMR도 길 위에 선 이동체 앞에서 선다 — 비키면 이어서 간다 (실제 운전 중인 라인 · AMR 운반은 피지컬AI 단계)
+  const s = new Simulation('dark', 5, { quiet: true, line: zoneLine() });
   let c = null, e = null;
   for (let k = 0; k < 6000 && !c; k++) { s.step(0.1); for (const cv of s.conveyors) { const it = cv.items.find((x) => x.item.carrier && x.s > 0.5 && x.s < cv.len - 5 && cv.items.indexOf(x) === 0); if (it && cv.to.type !== 'sink' && cv.len > 8) { c = cv; e = it; break; } } }
   const car = e?.item.carrier, at = c && pointAt(c.path, e.s + 3.2), ob = new Mover('시험 장애물', 'humanoid', at ?? { x: 0, z: 0 }, 1);
@@ -66,7 +66,7 @@ console.log('== R02 라인 운행 AMR 감지');
   check('이동체가 비키면 라인 AMR이 이어서 감', moved, on() ? `경로 위치 ${e.s.toFixed(1)}m` : '다음 셀로 진입');
 }
 { // ③ 셀 진입 도중 셀이 서면(고장) 그 AMR은 진입로 위에 선다 — 뒤 AMR이 대기 지점까지 붙지 않는다
-  const s = new Simulation('smart', 5, { quiet: true, line: zoneLine() }), ag = new FactoryAgent(s);
+  const s = new Simulation('dark', 5, { quiet: true, line: zoneLine() }), ag = new FactoryAgent(s);
   let st = null; for (let k = 0; k < 72000 && !st; k++) { s.step(0.1); ag.update(0.1);
     st = s.processing.find((x) => x.ins.length === 1 && x.item?.carrier && x.state === 'BUSY' && s.entryK(x) > 0.1 && s.entryK(x) < 0.35 && x.ins[0].items[0]?.item.carrier && x.ins[0].len - x.ins[0].items[0].s < 2.4) ?? null; }
   if (st) { const lead = st.item.carrier, next = st.ins[0].items[0].item.carrier; s.fail(st); let min = Infinity; for (let k = 0; k < 150; k++) { s.step(0.1); if (st.item?.carrier === lead && st.ins[0].items[0]?.item.carrier === next) min = Math.min(min, dist(lead, next)); }

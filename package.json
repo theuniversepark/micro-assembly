@@ -1,6 +1,6 @@
 {
   "name": "micro-assembly",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "제조공정·스마트팩토리·다크팩토리 3D 시뮬레이션 에이전트",
   "main": "electron/main.mjs",
   "scripts": {
